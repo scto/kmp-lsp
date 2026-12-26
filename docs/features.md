@@ -16,8 +16,13 @@ more precise (superclass hierarchy, cross-file resolution) as indexing completes
 | `textDocument/references` | Project-wide `rg --word-regexp` + in-memory scan of open buffers |
 | `textDocument/signatureHelp` | Active function signature + highlighted parameter as you type |
 | `textDocument/rename` | Renames symbol across all files via `WorkspaceEdit`; index updated via file watcher |
-| `textDocument/foldingRange` | Brace-based region folds + consecutive comment block folds |
-| `textDocument/inlayHint` | Type hints for lambda `it`, named lambda params, `this`, untyped `val`/`var` |
+| `textDocument/foldingRange` | Brace-based region folds, comment folds (`//` runs and `/* */`), import folds; each with `collapsedText` |
+| `textDocument/inlayHint` | Type hints for lambda `it`, named lambda params, `this`, untyped `val`/`var`, expression-body return types; parameter-name hints (`name:`) before positional call arguments |
+| `textDocument/selectionRange` | Smart expand-selection: innermost CST node outward to the file, every step strictly larger |
+| `textDocument/prepareCallHierarchy` + `callHierarchy/incomingCalls` + `callHierarchy/outgoingCalls` | Callers via find-references grouped by enclosing function; callees via the call expressions in the body, each resolved with go-to-definition |
+| `textDocument/typeDefinition` | Jumps to the declaration of the symbol's inferred type (scoped binding first, then variable inference) |
+| `textDocument/formatting` | Kotlin through ktfmt (`KMP_LSP_KTFMT_JAR` or `ktfmt` on `PATH`); not advertised without ktfmt |
+| `textDocument/codeAction` — Implement members | Stubs for missing interface functions and `abstract` class functions, inserted before the class's closing brace |
 | `textDocument/semanticTokens/full` | Two-phase: Phase 1 CST classification + Phase 2 cross-file resolution. Kotlin, Java, Swift |
 | `textDocument/publishDiagnostics` | Syntax errors from tree-sitter (ERROR/MISSING nodes) — not type checking |
 | `textDocument/implementation` | Transitive subtype lookup (interface → all implementing classes, BFS) |
@@ -34,16 +39,8 @@ parsing only (no type resolution):
 
 | LSP capability | Effort | Notes |
 |---|---|---|
-| ~~`textDocument/semanticTokens/full`~~ | ~~High~~ | ✅ **Implemented in 0.11.0.** Two-phase pipeline: Phase 1 (CST classification) + Phase 2 (cross-file index resolution). Kotlin, Java, Swift. |
-| `textDocument/prepareCallHierarchy` + `callHierarchy/incomingCalls` + `callHierarchy/outgoingCalls` | Medium | Call tree viewer. Would need `rg`-based caller search similar to `references`. |
-| `textDocument/selectionRange` | Medium | Smart expand-selection by CST node boundaries. tree-sitter has the structure. |
-| `completionItem` — `deprecated` tag (`CompletionItemTag::DEPRECATED`) | Medium | Strikethrough for `@Deprecated`/`@deprecated` symbols. Requires detecting the annotation at index time and storing a flag on `SymbolEntry`. |
-| `completionItem` — `label_details` | Medium | Inline param list + right-aligned return type in the completion list (RA-style). Would require splitting `SymbolEntry.detail` into params + return type at parse time. |
-| `textDocument/gotoDeclaration` | Trivial | Identical to `goto_definition` for our use-case (no separate declaration/definition concept in Kotlin/Java). |
-| `textDocument/typeDefinition` | Medium | Jump to the type of a variable. Requires type inference beyond what tree-sitter provides without the compiler. |
-| `textDocument/codeAction` — quick-fixes | Medium | Currently only "introduce local variable" and "add import alias" are implemented. Missing: add missing import, generate override stubs, suppress warning. |
+| `textDocument/codeAction` — suppress warning | Low | "Add import" (missing-import diagnostics) and "Implement members" exist; a `@Suppress` quick-fix does not. |
 | `textDocument/onTypeFormatting` | Low | Auto-indent / brace matching as you type. |
-| `textDocument/formatting` | Low | Delegate to `ktfmt` / `google-java-format` subprocess if available on `$PATH`. |
 
 ## Known UX gaps (scouted from JetBrains kmp-lsp, 2026-05)
 

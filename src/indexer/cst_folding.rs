@@ -14,6 +14,12 @@ use crate::queries::{
     KIND_LINE_COMMENT, KIND_MULTILINE_COMMENT, KIND_OBJECT_BODY,
 };
 
+/// Text an editor shows in place of a collapsed block, import list or comment.
+const COLLAPSED_REGION: &str = "{…}";
+const COLLAPSED_IMPORTS: &str = "import …";
+const COLLAPSED_COMMENT: &str = "/* … */";
+const COLLAPSED_LINE_COMMENTS: &str = "// …";
+
 /// Block node kinds that should be folded as `Region` ranges.
 const REGION_KINDS: &[&str] = &[
     KIND_CLASS_BODY,
@@ -69,7 +75,7 @@ fn collect_folds_at(node: tree_sitter::Node, out: &mut Vec<FoldingRange>, depth:
                 start_character: None,
                 end_character: None,
                 kind: Some(FoldingRangeKind::Region),
-                collapsed_text: None,
+                collapsed_text: Some(COLLAPSED_REGION.to_string()),
             });
         }
     } else if kind == KIND_MULTILINE_COMMENT {
@@ -82,7 +88,7 @@ fn collect_folds_at(node: tree_sitter::Node, out: &mut Vec<FoldingRange>, depth:
                 start_character: None,
                 end_character: None,
                 kind: Some(FoldingRangeKind::Comment),
-                collapsed_text: None,
+                collapsed_text: Some(COLLAPSED_COMMENT.to_string()),
             });
         }
     } else if kind == KIND_IMPORT_LIST {
@@ -95,7 +101,7 @@ fn collect_folds_at(node: tree_sitter::Node, out: &mut Vec<FoldingRange>, depth:
                 start_character: None,
                 end_character: None,
                 kind: Some(FoldingRangeKind::Imports),
-                collapsed_text: None,
+                collapsed_text: Some(COLLAPSED_IMPORTS.to_string()),
             });
         }
     }
@@ -121,7 +127,7 @@ fn collect_folds_at(node: tree_sitter::Node, out: &mut Vec<FoldingRange>, depth:
                     start_character: None,
                     end_character: None,
                     kind: Some(FoldingRangeKind::Comment),
-                    collapsed_text: None,
+                    collapsed_text: Some(COLLAPSED_LINE_COMMENTS.to_string()),
                 });
             }
             i = j;

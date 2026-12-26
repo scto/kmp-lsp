@@ -672,12 +672,13 @@ val result = add(1, 2)
         })
         .collect();
 
-    // Every label that is present must look like `: SomeType` — the server
-    // only emits type-annotation hints, never other kinds.
+    // Every label must be a type hint (`: SomeType`) or a parameter-name hint (`name:`).
     for label in &labels {
+        let is_type_hint = label.starts_with(": ");
+        let is_parameter_hint = label.ends_with(':') && !label.starts_with(':');
         assert!(
-            label.starts_with(": "),
-            "inlay hint label must start with ': '; got: {label:?}"
+            is_type_hint || is_parameter_hint,
+            "inlay hint label must be `: Type` or `name:`; got: {label:?}"
         );
     }
 

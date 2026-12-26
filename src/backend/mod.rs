@@ -12,11 +12,14 @@ use crate::semantic_tokens;
 use crate::workspace::Event;
 
 pub(crate) mod actions;
+pub(crate) mod call_hierarchy;
 pub(crate) mod capabilities;
 pub(crate) mod commands;
+pub(crate) mod formatting;
 pub(crate) mod git_watcher;
 pub(crate) mod handlers;
 pub(crate) mod helpers;
+pub(crate) mod implement_members;
 pub(crate) mod init;
 pub(crate) mod nav;
 pub(crate) mod panic_guard;
@@ -269,6 +272,17 @@ impl LanguageServer for Backend {
         panic_safe("goto_declaration", self.goto_definition_impl(params)).await
     }
 
+    async fn goto_type_definition(
+        &self,
+        params: request::GotoTypeDefinitionParams,
+    ) -> Result<Option<request::GotoTypeDefinitionResponse>> {
+        panic_safe(
+            "goto_type_definition",
+            self.goto_type_definition_impl(params),
+        )
+        .await
+    }
+
     async fn goto_implementation(
         &self,
         params: GotoDefinitionParams,
@@ -340,6 +354,42 @@ impl LanguageServer for Backend {
 
     async fn folding_range(&self, params: FoldingRangeParams) -> Result<Option<Vec<FoldingRange>>> {
         panic_safe("folding_range", self.folding_range_impl(params)).await
+    }
+
+    async fn prepare_call_hierarchy(
+        &self,
+        params: CallHierarchyPrepareParams,
+    ) -> Result<Option<Vec<CallHierarchyItem>>> {
+        panic_safe(
+            "prepare_call_hierarchy",
+            self.prepare_call_hierarchy_impl(params),
+        )
+        .await
+    }
+
+    async fn incoming_calls(
+        &self,
+        params: CallHierarchyIncomingCallsParams,
+    ) -> Result<Option<Vec<CallHierarchyIncomingCall>>> {
+        panic_safe("incoming_calls", self.incoming_calls_impl(params)).await
+    }
+
+    async fn outgoing_calls(
+        &self,
+        params: CallHierarchyOutgoingCallsParams,
+    ) -> Result<Option<Vec<CallHierarchyOutgoingCall>>> {
+        panic_safe("outgoing_calls", self.outgoing_calls_impl(params)).await
+    }
+
+    async fn selection_range(
+        &self,
+        params: SelectionRangeParams,
+    ) -> Result<Option<Vec<SelectionRange>>> {
+        panic_safe("selection_range", self.selection_range_impl(params)).await
+    }
+
+    async fn formatting(&self, params: DocumentFormattingParams) -> Result<Option<Vec<TextEdit>>> {
+        panic_safe("formatting", self.formatting_impl(params)).await
     }
 
     async fn on_type_formatting(

@@ -8,6 +8,9 @@
 //!    (only when the type is determinable from the index without rg)
 //! 5. Expression-body functions without an explicit return type — shows `: ReturnType`
 //!    on the declared function line
+//! 6. Positional call arguments — shows `name:` before the argument, from the
+//!    resolved signature (skipped for named arguments and when the argument
+//!    already spells the parameter name)
 //!
 //! Uses the live CST (tree-sitter parse tree stored in `Indexer::live_trees`) when
 //! available, or re-parses on demand for files not currently open in the editor.
@@ -19,9 +22,11 @@ use crate::indexer::apply_type_subst;
 use crate::indexer::infer_expr_type_resolved;
 use crate::indexer::live_tree::{lang_for_path, parse_live};
 use crate::indexer::Indexer;
+use crate::node_ext::NodeExt;
 use crate::queries::{
-    KIND_COLON, KIND_EQ, KIND_FUN_BODY, KIND_FUN_DECL, KIND_FUN_VALUE_PARAMS, KIND_LAMBDA_LIT,
-    KIND_LAMBDA_PARAMS, KIND_PROP_DECL, KIND_SIMPLE_IDENT, KIND_THIS_EXPR, KIND_VAR_DECL,
+    KIND_CALL_EXPR, KIND_COLON, KIND_EQ, KIND_FUN_BODY, KIND_FUN_DECL, KIND_FUN_VALUE_PARAMS,
+    KIND_LAMBDA_LIT, KIND_LAMBDA_PARAMS, KIND_PROP_DECL, KIND_SIMPLE_IDENT, KIND_THIS_EXPR,
+    KIND_VALUE_ARG, KIND_VAR_DECL,
 };
 use crate::resolver::ReceiverType;
 use crate::text_utils::ts_byte_col_to_utf16;
@@ -87,6 +92,7 @@ fn cst_hints(
 ) -> Vec<InlayHint> {
     let starts = line_starts(bytes);
     let mut hints = Vec::new();
+    let mut signatures = SignatureCache::new();
     let mut cursor = tree.walk();
 
     let ctx = HintCtx {
@@ -155,6 +161,9 @@ fn cst_hints(
             KIND_FUN_DECL => {
                 hint_expr_body_return_type(&ctx, &node, &mut hints);
             }
+            KIND_CALL_EXPR => {
+                hint_call_arguments(&ctx, &node, &mut signatures, &mut hints);
+            }
             _ => {}
         }
 
@@ -173,6 +182,116 @@ fn cst_hints(
     }
 
     hints
+}
+
+/// Parameter names per callee (`name`, receiver) within one request: a call
+/// resolved once is not resolved again for every further call of it.
+type SignatureCache = std::collections::HashMap<(String, Option<String>), Option<Vec<String>>>;
+
+/// Emit `name:` hints before the positional arguments of a call.
+fn hint_call_arguments(
+    ctx: &HintCtx<'_>,
+    node: &tree_sitter::Node<'_>,
+    signatures: &mut SignatureCache,
+    hints: &mut Vec<InlayHint>,
+) {
+    let start_line = node.start_position().row as u32;
+    if !in_range(start_line, ctx.range) && !in_range(node.end_position().row as u32, ctx.range) {
+        return;
+    }
+    let Some((function_name, qualifier)) = node.call_fn_and_qualifier(ctx.bytes) else {
+        return;
+    };
+    let Some(arguments) = node.find_value_arguments() else {
+        return;
+    };
+    let key = (function_name, qualifier);
+    let names = signatures
+        .entry(key.clone())
+        .or_insert_with(|| {
+            crate::resolver::call_signature::find_fun_signature_with_receiver(
+                ctx.idx,
+                ctx.uri,
+                &key.0,
+                key.1.as_deref(),
+            )
+            .map(|params| parameter_names(&params))
+        })
+        .clone();
+    let Some(names) = names else { return };
+    let mut walker = arguments.walk();
+    let positional = arguments
+        .children(&mut walker)
+        .filter(|child| child.kind() == KIND_VALUE_ARG);
+    for (index, argument) in positional.enumerate() {
+        if is_named_argument(&argument) {
+            // Positions after a named argument no longer map by index.
+            break;
+        }
+        let Some(name) = names.get(index) else { break };
+        let argument_text = argument.utf8_text(ctx.bytes).unwrap_or_default().trim();
+        if argument_text == name.as_str() || argument_text.is_empty() {
+            continue;
+        }
+        let position = ts_pos_to_lsp(argument.start_position(), ctx.starts, ctx.bytes);
+        if in_range(position.line, ctx.range) {
+            hints.push(parameter_hint(position, name));
+        }
+    }
+}
+
+/// `value_argument` of the form `name = expression`.
+fn is_named_argument(argument: &tree_sitter::Node<'_>) -> bool {
+    let mut walker = argument.walk();
+    let children: Vec<_> = argument.children(&mut walker).collect();
+    let starts_with_name = children
+        .first()
+        .is_some_and(|first| first.kind() == KIND_SIMPLE_IDENT);
+    let followed_by_equals = children.get(1).is_some_and(|second| second.kind() == "=");
+    starts_with_name && followed_by_equals
+}
+
+/// Parameter names from a signature's parameter text (`(a: Int, vararg b: String = "")`).
+/// A `vararg` parameter ends the list: arguments after it all belong to it.
+pub(crate) fn parameter_names(params_text: &str) -> Vec<String> {
+    let inner = params_text
+        .trim()
+        .trim_start_matches('(')
+        .trim_end_matches(')');
+    let mut names = Vec::new();
+    for part in crate::indexer::split_params_at_depth_zero(inner) {
+        let words: Vec<&str> = part
+            .split(':')
+            .next()
+            .unwrap_or_default()
+            .split_whitespace()
+            .filter(|word| !word.starts_with('@'))
+            .collect();
+        let is_vararg = words.contains(&"vararg");
+        let Some(name) = words.last() else { continue };
+        let name = name.trim_matches('`');
+        if name.is_empty() || matches!(name, "val" | "var" | "vararg") {
+            continue;
+        }
+        names.push(name.to_string());
+        if is_vararg {
+            break;
+        }
+    }
+    names
+}
+
+fn parameter_hint(position: Position, name: &str) -> InlayHint {
+    InlayHint {
+        position,
+        label: InlayHintLabel::String(format!("{name}:")),
+        kind: Some(InlayHintKind::PARAMETER),
+        text_edits: None,
+        tooltip: None,
+        padding_left: Some(false),
+        padding_right: Some(true),
+        data: None,
+    }
 }
 
 /// Emit `: Type` hints for named parameters in a `lambda_literal`.

@@ -782,3 +782,39 @@ fn no_hint_for_a_type_with_a_nested_unknown() {
     let labels: Vec<_> = hints.iter().map(|hint| &hint.label).collect();
     assert!(labels.is_empty(), "{labels:?}");
 }
+
+#[test]
+fn parameter_names_from_signature() {
+    assert_eq!(
+        parameter_names("(id: Int, @Suppress(\"x\") name: String = \"a\", onClick: () -> Unit)"),
+        vec!["id", "name", "onClick"]
+    );
+    assert_eq!(
+        parameter_names("(vararg items: String, last: Int)"),
+        vec!["items"]
+    );
+    assert!(parameter_names("()").is_empty());
+}
+
+#[test]
+fn parameter_hints_for_positional_arguments() {
+    let src = "fun greet(name: String, times: Int) {}\nfun main() {\n    greet(\"Ann\", 3)\n    greet(name = \"Bob\", 2)\n    val times = 4\n    greet(\"Cy\", times)\n}";
+    let hints = hints_for_with_live(src, src);
+    let labels: Vec<(u32, String)> = hints
+        .iter()
+        .filter(|h| h.kind == Some(InlayHintKind::PARAMETER))
+        .map(|h| match &h.label {
+            InlayHintLabel::String(s) => (h.position.line, s.clone()),
+            _ => (h.position.line, String::new()),
+        })
+        .collect();
+    assert_eq!(
+        labels,
+        vec![
+            (2, "name:".to_string()),
+            (2, "times:".to_string()),
+            (5, "name:".to_string())
+        ],
+        "named arguments end positional hints and `times` needs none: {hints:?}"
+    );
+}

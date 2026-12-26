@@ -22,6 +22,10 @@ more precise (superclass hierarchy, cross-file resolution) as indexing completes
 | `textDocument/prepareCallHierarchy` + `callHierarchy/incomingCalls` + `callHierarchy/outgoingCalls` | Callers via find-references grouped by enclosing function; callees via the call expressions in the body, each resolved with go-to-definition |
 | `textDocument/typeDefinition` | Jumps to the declaration of the symbol's inferred type (scoped binding first, then variable inference) |
 | `textDocument/formatting` | Kotlin through ktfmt (`KMP_LSP_KTFMT_JAR` or `ktfmt` on `PATH`); not advertised without ktfmt |
+| `textDocument/prepareTypeHierarchy` + `typeHierarchy/supertypes` + `typeHierarchy/subtypes` | Declared supertypes resolved by name; subtypes via go-to-implementation. Announced under `experimental.typeHierarchyProvider` (lsp-types 0.94 has no field) |
+| `textDocument/codeLens` + `codeLens/resolve` | "N references" above types, functions and properties; the count is computed on resolve (command `kmp-lsp.showReferences`) |
+| `textDocument/documentLink` | `http(s)://` addresses in comments, strings and KDoc |
+| `workspace/willRenameFiles` | Moving a `.kt`/`.java` file updates its `package` line when it followed the folder layout |
 | `textDocument/codeAction` — Implement members | Stubs for missing interface functions and `abstract` class functions, inserted before the class's closing brace |
 | `textDocument/semanticTokens/full` | Two-phase: Phase 1 CST classification + Phase 2 cross-file resolution. Kotlin, Java, Swift |
 | `textDocument/publishDiagnostics` | Syntax errors from tree-sitter (ERROR/MISSING nodes) — not type checking |

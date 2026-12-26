@@ -10,6 +10,10 @@
 - **Type definition** — go to the declaration of a symbol's inferred type.
 - **Formatting through ktfmt** — when `KMP_LSP_KTFMT_JAR` or a `ktfmt` executable is available (otherwise not advertised).
 - **Quick-fix "Implement members"** — stubs for missing interface and `abstract` functions.
+- **Type hierarchy** — supertypes (declared, resolved by name) and subtypes (go-to-implementation); announced under `experimental.typeHierarchyProvider`.
+- **Code lens** — "N references" above types, functions and properties, counted lazily on `codeLens/resolve`.
+- **Document links** — `http(s)://` addresses in comments, strings and KDoc.
+- **Package follows file moves** — `workspace/willRenameFiles` updates the `package` line when the file followed the folder layout.
 - Folding ranges carry `collapsedText`; method completions use `CompletionItemKind::METHOD`.
 
 ## 0.28.2

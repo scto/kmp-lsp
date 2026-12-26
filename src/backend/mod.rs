@@ -14,7 +14,10 @@ use crate::workspace::Event;
 pub(crate) mod actions;
 pub(crate) mod call_hierarchy;
 pub(crate) mod capabilities;
+pub(crate) mod code_lens;
 pub(crate) mod commands;
+pub(crate) mod document_links;
+pub(crate) mod file_rename;
 pub(crate) mod formatting;
 pub(crate) mod git_watcher;
 pub(crate) mod handlers;
@@ -25,6 +28,7 @@ pub(crate) mod nav;
 pub(crate) mod panic_guard;
 pub(crate) mod progress;
 pub(crate) mod rename;
+pub(crate) mod type_hierarchy;
 
 // Re-export for external callers that use the original crate paths.
 pub(crate) use panic_guard::panic_safe;
@@ -379,6 +383,50 @@ impl LanguageServer for Backend {
         params: CallHierarchyOutgoingCallsParams,
     ) -> Result<Option<Vec<CallHierarchyOutgoingCall>>> {
         panic_safe("outgoing_calls", self.outgoing_calls_impl(params)).await
+    }
+
+    async fn prepare_type_hierarchy(
+        &self,
+        params: TypeHierarchyPrepareParams,
+    ) -> Result<Option<Vec<TypeHierarchyItem>>> {
+        panic_safe(
+            "prepare_type_hierarchy",
+            self.prepare_type_hierarchy_impl(params),
+        )
+        .await
+    }
+
+    async fn supertypes(
+        &self,
+        params: TypeHierarchySupertypesParams,
+    ) -> Result<Option<Vec<TypeHierarchyItem>>> {
+        panic_safe("supertypes", self.supertypes_impl(params)).await
+    }
+
+    async fn subtypes(
+        &self,
+        params: TypeHierarchySubtypesParams,
+    ) -> Result<Option<Vec<TypeHierarchyItem>>> {
+        panic_safe("subtypes", self.subtypes_impl(params)).await
+    }
+
+    async fn code_lens(&self, params: CodeLensParams) -> Result<Option<Vec<CodeLens>>> {
+        panic_safe("code_lens", self.code_lens_impl(params)).await
+    }
+
+    async fn code_lens_resolve(&self, params: CodeLens) -> Result<CodeLens> {
+        let fallback = params.clone();
+        panic_safe("code_lens_resolve", self.code_lens_resolve_impl(params))
+            .await
+            .or(Ok(fallback))
+    }
+
+    async fn document_link(&self, params: DocumentLinkParams) -> Result<Option<Vec<DocumentLink>>> {
+        panic_safe("document_link", self.document_link_impl(params)).await
+    }
+
+    async fn will_rename_files(&self, params: RenameFilesParams) -> Result<Option<WorkspaceEdit>> {
+        panic_safe("will_rename_files", self.will_rename_files_impl(params)).await
     }
 
     async fn selection_range(

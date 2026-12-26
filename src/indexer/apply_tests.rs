@@ -801,3 +801,110 @@ fn rebuild_importable_fqns_includes_tier1_only_candidates() {
          exists yet for a symbol nobody has imported)"
     );
 }
+
+/// Regression: build-layout roots (`<root>/src/main/kotlin`) are auto-added to
+/// `source_paths_raw`, but the workspace's own files under them must stay
+/// `Main` — otherwise the JVM-sources gate sees no workspace sources and skips
+/// the Gradle-cache JAR pipeline.
+#[test]
+fn workspace_files_under_layout_source_roots_are_not_library() {
+    use crate::indexer::jar::workspace_has_jvm_sources;
+    use crate::types::SourceSet;
+
+    let root = std::env::temp_dir().join("kmp-lsp-layout-root-test");
+    let layout_root = root.join("src/main/kotlin");
+    let library_root = std::env::temp_dir().join("kmp-lsp-layout-root-test-lib");
+
+    let idx = Indexer::new();
+    idx.workspace_root.set(root.clone());
+    *idx.source_paths_raw.write().unwrap() = vec![
+        layout_root.to_string_lossy().into_owned(),
+        library_root.to_string_lossy().into_owned(),
+    ];
+
+    let workspace_uri = Url::from_file_path(layout_root.join("demo/Example.kt")).unwrap();
+    let library_uri = Url::from_file_path(library_root.join("demo/Lib.kt")).unwrap();
+    idx.index_content(&workspace_uri, "package demo\nclass Example");
+    idx.index_content(&library_uri, "package demo\nclass Lib");
+
+    assert_eq!(
+        idx.files.get(workspace_uri.as_str()).unwrap().source_set,
+        SourceSet::Main
+    );
+    assert_eq!(
+        idx.files.get(library_uri.as_str()).unwrap().source_set,
+        SourceSet::Library,
+        "source paths outside the workspace must stay Library"
+    );
+    assert!(workspace_has_jvm_sources(&idx));
+}
+
+/// Relative source paths resolve against the workspace root: one that stays
+/// inside it is workspace code, one that is absolute and outside stays Library.
+#[test]
+fn outside_workspace_resolves_relative_paths_against_root() {
+    let root = std::env::temp_dir().join("kmp-lsp-outside-workspace-test");
+    let external = std::env::temp_dir().join("kmp-lsp-outside-workspace-external");
+    let source_paths = vec![
+        "src/main/kotlin".to_owned(),
+        external.to_string_lossy().into_owned(),
+    ];
+
+    let library_paths = super::outside_workspace(&source_paths, &root);
+
+    assert_eq!(library_paths, vec![external.to_string_lossy().into_owned()]);
+}
+
+/// Regression (#371): library files restored from the cache have `lines`
+/// stripped; `lines_for` must read them from disk instead of returning an
+/// empty vec (which made the cursor word lookup, and so find-references, fail).
+#[test]
+fn lines_for_falls_back_to_disk_when_indexed_lines_are_stripped() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("StoreClient.java");
+    std::fs::write(
+        &path,
+        "interface StoreClient {\n    String fetchItem(long id);\n}\n",
+    )
+    .unwrap();
+    let file_uri = Url::from_file_path(&path).unwrap();
+
+    let idx = Indexer::new();
+    let mut stripped = (*idx
+        .index_content(&file_uri, "interface StoreClient {}")
+        .unwrap())
+    .clone();
+    stripped.lines = Arc::new(Vec::new());
+    idx.files.insert(file_uri.to_string(), Arc::new(stripped));
+
+    let lines = idx.lines_for(&file_uri).unwrap();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[1], "    String fetchItem(long id);");
+}
+
+/// Regression (#371): `enclosing_class_at` on a library file restored with
+/// stripped `lines` must still find the class (it parses the file from disk).
+#[test]
+fn enclosing_class_at_works_when_indexed_lines_are_stripped() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("StoreClient.java");
+    std::fs::write(
+        &path,
+        "package demo.api;\npublic interface StoreClient {\n    String fetchItem(long id);\n}\n",
+    )
+    .unwrap();
+    let file_uri = Url::from_file_path(&path).unwrap();
+
+    let idx = Indexer::new();
+    let mut stripped = (*idx
+        .index_content(&file_uri, "interface StoreClient {}")
+        .unwrap())
+    .clone();
+    stripped.lines = Arc::new(Vec::new());
+    idx.files.insert(file_uri.to_string(), Arc::new(stripped));
+
+    assert_eq!(
+        idx.enclosing_class_at(&file_uri, 2).as_deref(),
+        Some("StoreClient")
+    );
+}

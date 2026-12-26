@@ -146,6 +146,18 @@ impl Backend {
         ))
     }
 
+    pub(super) async fn selection_range_impl(
+        &self,
+        params: SelectionRangeParams,
+    ) -> Result<Option<Vec<SelectionRange>>> {
+        let uri = &params.text_document.uri;
+        Ok(crate::features::folding::compute_selection_ranges(
+            uri,
+            &params.positions,
+            self.indexer.as_ref(),
+        ))
+    }
+
     // ── textDocument/documentHighlight ───────────────────────────────────────
 
     pub(super) async fn document_highlight_impl(

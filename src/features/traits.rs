@@ -277,4 +277,13 @@ pub(crate) trait LiveTreeAccess {
     ///
     /// Returns `None` when no live tree is available for the file.
     fn folding_ranges_for(&self, uri: &Url) -> Option<Vec<tower_lsp::lsp_types::FoldingRange>>;
+
+    /// Smart expand-selection chains for `positions` using the live parse tree.
+    ///
+    /// Returns `None` when the file cannot be parsed.
+    fn selection_ranges_for(
+        &self,
+        uri: &Url,
+        positions: &[tower_lsp::lsp_types::Position],
+    ) -> Option<Vec<tower_lsp::lsp_types::SelectionRange>>;
 }

@@ -18,3 +18,12 @@ pub(crate) fn compute_folding_ranges(
 ) -> Option<Vec<FoldingRange>> {
     index.folding_ranges_for(uri)
 }
+
+/// Compute smart expand-selection ranges for `positions` in `uri`.
+pub(crate) fn compute_selection_ranges(
+    uri: &Url,
+    positions: &[tower_lsp::lsp_types::Position],
+    index: &impl LiveTreeAccess,
+) -> Option<Vec<tower_lsp::lsp_types::SelectionRange>> {
+    index.selection_ranges_for(uri, positions)
+}

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Features
+
+- **Parameter-name inlay hints** — `name:` before positional call arguments, from the resolved signature; none for named arguments, after a named argument, or when the argument already spells the name; a `vararg` takes all remaining arguments.
+- **Call hierarchy** — `prepareCallHierarchy`, `incomingCalls` (find-references grouped by enclosing function) and `outgoingCalls` (body call expressions resolved with go-to-definition).
+- **Selection ranges** — smart expand-selection from the CST.
+- **Type definition** — go to the declaration of a symbol's inferred type.
+- **Formatting through ktfmt** — when `KMP_LSP_KTFMT_JAR` or a `ktfmt` executable is available (otherwise not advertised).
+- **Quick-fix "Implement members"** — stubs for missing interface and `abstract` functions.
+- Folding ranges carry `collapsedText`; method completions use `CompletionItemKind::METHOD`.
+
 ## 0.28.2
 
 ### Bug fixes

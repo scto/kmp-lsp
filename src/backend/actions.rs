@@ -81,6 +81,13 @@ impl Backend {
                     &params.context.diagnostics,
                 ),
             );
+            if let Some(action) = super::implement_members::implement_members_action(
+                self.indexer.as_ref(),
+                uri,
+                range,
+            ) {
+                actions.push(CodeActionOrCommand::CodeAction(action));
+            }
             actions.extend(features::unused_import_diagnostics::unused_import_actions(
                 uri,
                 &params.context.diagnostics,

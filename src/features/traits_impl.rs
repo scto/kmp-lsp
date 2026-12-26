@@ -187,4 +187,12 @@ impl LiveTreeAccess for Indexer {
     fn folding_ranges_for(&self, uri: &Url) -> Option<Vec<tower_lsp::lsp_types::FoldingRange>> {
         crate::indexer::cst_folding_ranges(self, uri)
     }
+
+    fn selection_ranges_for(
+        &self,
+        uri: &Url,
+        positions: &[tower_lsp::lsp_types::Position],
+    ) -> Option<Vec<tower_lsp::lsp_types::SelectionRange>> {
+        crate::indexer::cst_selection_ranges(self, uri, positions)
+    }
 }

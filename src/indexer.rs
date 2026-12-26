@@ -15,9 +15,13 @@ pub(crate) use crate::rg::IgnoreMatcher;
 mod doc;
 mod html_md;
 
+mod cst_calls;
 mod cst_folding;
+mod cst_selection;
 pub(crate) mod walk;
+pub(crate) use self::cst_calls::call_sites_in;
 pub(crate) use self::cst_folding::cst_folding_ranges;
+pub(crate) use self::cst_selection::cst_selection_ranges;
 
 pub(crate) mod infer;
 pub(crate) mod resolution;

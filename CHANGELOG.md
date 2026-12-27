@@ -14,6 +14,9 @@
 - **Code lens** — "N references" above types, functions and properties, counted lazily on `codeLens/resolve`.
 - **Document links** — `http(s)://` addresses in comments, strings and KDoc.
 - **Package follows file moves** — `workspace/willRenameFiles` updates the `package` line when the file followed the folder layout.
+- **`@Suppress` for kmp-lsp warnings** — non-exhaustive `when`, argument-count and unused-import diagnostics carry their Kotlin suppression name as `code`, are hidden under a matching `@Suppress` / `@file:Suppress`, and quick-fixes add or extend the annotation.
+- **On-type `}`** — a `}` typed as the first character of a line is re-indented to its matching `{`.
+- Hover code fences grow beyond any backtick run in the code, so backticks can no longer end the block early.
 - Folding ranges carry `collapsedText`; method completions use `CompletionItemKind::METHOD`.
 
 ## 0.28.2

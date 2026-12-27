@@ -271,6 +271,9 @@ fn collect_when_nodes(
                     Position::new(start.row as u32, keyword_end_col as u32),
                 ),
                 severity: Some(DiagnosticSeverity::WARNING),
+                code: Some(tower_lsp::lsp_types::NumberOrString::String(
+                    crate::features::suppress::NON_EXHAUSTIVE_WHEN.into(),
+                )),
                 source: Some("kmp-lsp".into()),
                 message,
                 ..Default::default()

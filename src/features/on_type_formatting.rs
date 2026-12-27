@@ -8,6 +8,7 @@ pub(crate) fn compute_on_type_formatting(
 ) -> Option<Vec<TextEdit>> {
     match ch {
         "\n" => on_newline(lines, position, options),
+        "}" => on_closing_brace(lines, position),
         _ => None,
     }
 }
@@ -178,6 +179,69 @@ fn is_in_string_context(line: &str) -> bool {
     in_string
 }
 
+/// `}` typed as the first character of a line: indent it like the line of its matching `{`.
+fn on_closing_brace(lines: &[String], position: Position) -> Option<Vec<TextEdit>> {
+    let cursor_line = position.line as usize;
+    let current = lines.get(cursor_line)?;
+    let current_indent = leading_whitespace(current);
+    let brace_starts_line = current[current_indent.len()..].starts_with('}');
+    if !brace_starts_line {
+        return None;
+    }
+    let opener_line = matching_open_brace_line(lines, cursor_line)?;
+    let target_indent = leading_whitespace(&lines[opener_line]);
+    if target_indent == current_indent {
+        return None;
+    }
+    Some(vec![text_edit(
+        cursor_line as u32,
+        0,
+        cursor_line as u32,
+        current_indent.encode_utf16().count() as u32,
+        target_indent.to_string(),
+    )])
+}
+
+/// The line holding the `{` that the `}` starting `closing_line` closes (string
+/// literals and `//` comments are skipped).
+fn matching_open_brace_line(lines: &[String], closing_line: usize) -> Option<usize> {
+    let mut depth = 0i32;
+    for line_number in (0..closing_line).rev() {
+        let mut balance_on_line = Vec::new();
+        for brace in braces_outside_strings(&lines[line_number]) {
+            balance_on_line.push(brace);
+        }
+        for brace in balance_on_line.into_iter().rev() {
+            if brace == '}' {
+                depth += 1;
+            } else if depth == 0 {
+                return Some(line_number);
+            } else {
+                depth -= 1;
+            }
+        }
+    }
+    None
+}
+
+fn braces_outside_strings(line: &str) -> Vec<char> {
+    let mut braces = Vec::new();
+    let mut in_string = false;
+    let mut chars = line.chars().peekable();
+    while let Some(character) = chars.next() {
+        match character {
+            '"' => in_string = !in_string,
+            '\\' if in_string => {
+                chars.next();
+            }
+            '/' if !in_string && chars.peek() == Some(&'/') => break,
+            '{' | '}' if !in_string => braces.push(character),
+            _ => {}
+        }
+    }
+    braces
+}
+
 fn leading_whitespace(s: &str) -> &str {
     let trimmed = s.trim_start_matches([' ', '\t']);
     &s[..s.len() - trimmed.len()]
@@ -196,6 +260,39 @@ fn text_edit(
             Position::new(end_line, end_char),
         ),
         new_text,
+    }
+}
+
+#[cfg(test)]
+mod closing_brace_tests {
+    use super::*;
+
+    fn lines(text: &str) -> Vec<String> {
+        text.lines().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn closing_brace_takes_indent_of_opener() {
+        let source = lines("class A {\n    fun f() {\n        val s = \"{\"\n        }");
+        let edits = on_closing_brace(&source, Position::new(3, 9)).expect("dedent");
+        assert_eq!(edits[0].new_text, "    ");
+        assert_eq!(
+            edits[0].range,
+            Range::new(Position::new(3, 0), Position::new(3, 8))
+        );
+    }
+
+    #[test]
+    fn nested_blocks_are_skipped() {
+        let source = lines("fun f() {\n    if (x) {\n    }\n      }");
+        let edits = on_closing_brace(&source, Position::new(3, 7)).expect("dedent");
+        assert_eq!(edits[0].new_text, "");
+    }
+
+    #[test]
+    fn brace_after_code_is_left_alone() {
+        let source = lines("fun f() {\n    g() }");
+        assert!(on_closing_brace(&source, Position::new(1, 9)).is_none());
     }
 }
 

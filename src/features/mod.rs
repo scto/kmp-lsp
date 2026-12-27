@@ -32,6 +32,7 @@ pub(crate) mod references;
 pub(crate) mod references_verify;
 pub(crate) mod rename;
 pub(crate) mod signature_help;
+pub(crate) mod suppress;
 pub(crate) mod symbols;
 pub(crate) mod traits;
 mod traits_impl;

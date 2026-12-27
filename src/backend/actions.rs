@@ -88,6 +88,13 @@ impl Backend {
             ) {
                 actions.push(CodeActionOrCommand::CodeAction(action));
             }
+            if let Some(document) = self.indexer.live_doc(uri) {
+                actions.extend(features::suppress::suppress_actions(
+                    &document,
+                    uri,
+                    &params.context.diagnostics,
+                ));
+            }
             actions.extend(features::unused_import_diagnostics::unused_import_actions(
                 uri,
                 &params.context.diagnostics,

@@ -24,13 +24,10 @@ pub(crate) fn format_symbol_hover(info: &ResolvedSymbol, uri_path: &str) -> Stri
 
     let code_block = if sig.is_empty() {
         // Signature unavailable — fall back to keyword + known symbol name.
-        format!(
-            "```{lang}\n{} {}\n```",
-            symbol_kw_for_lang(info.kind, lang),
-            info.name
-        )
+        let fallback = format!("{} {}", symbol_kw_for_lang(info.kind, lang), info.name);
+        fenced(lang, &fallback)
     } else {
-        format!("```{lang}\n{sig}\n```")
+        fenced(lang, sig)
     };
 
     // Body assembled from the widened record: an optional deprecation marker
@@ -50,6 +47,19 @@ pub(crate) fn format_symbol_hover(info: &ResolvedSymbol, uri_path: &str) -> Stri
     } else {
         format!("{}\n\n---\n\n{body}", info.doc)
     }
+}
+
+/// A Markdown code block whose fence is longer than any backtick run in `code`, so
+/// code containing ``` (e.g. in a raw string or a backtick identifier sequence) cannot
+/// close the block early. Plain code keeps the usual three backticks.
+pub(crate) fn fenced(lang: &str, code: &str) -> String {
+    let longest_run = code
+        .split(|character| character != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let fence = "`".repeat((longest_run + 1).max(3));
+    format!("{fence}{lang}\n{code}\n{fence}")
 }
 
 /// The `package.Container` home of a *member* symbol, for the hover footer.
@@ -84,9 +94,30 @@ pub(crate) fn format_contextual_hover(
     type_detail: Option<&str>,
 ) -> String {
     let lang = lang_str(uri_path);
-    let sig_block = format!("```{lang}\n{type_sig_md}\n```");
+    let sig_block = fenced(lang, type_sig_md);
     match type_detail {
         Some(td) if !td.is_empty() => format!("{sig_block}\n\n---\n\n{td}"),
         _ => sig_block,
+    }
+}
+
+#[cfg(test)]
+mod fence_tests {
+    use super::fenced;
+
+    #[test]
+    fn plain_code_keeps_three_backticks() {
+        assert_eq!(
+            fenced("kotlin", "fun `my test`()"),
+            "```kotlin\nfun `my test`()\n```"
+        );
+    }
+
+    #[test]
+    fn code_with_backtick_runs_gets_longer_fence() {
+        assert_eq!(
+            fenced("kotlin", "val s = \"```\""),
+            "````kotlin\nval s = \"```\"\n````"
+        );
     }
 }

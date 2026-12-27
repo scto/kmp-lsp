@@ -37,26 +37,35 @@ more precise (superclass hierarchy, cross-file resolution) as indexing completes
 
 ## Not yet implemented
 
-The following LSP features are commonly supported by full language servers and
-are candidates for future work. Rough effort estimates assume tree-sitter
-parsing only (no type resolution):
+Everything from the previous list is in: suppress quick-fix, `}` re-indent on type, and the UX gaps below. Still open
+are capabilities that need real type resolution (e.g. a `typeDefinition` for arbitrary expressions, not only named
+symbols) or a compiler (type-checking diagnostics).
 
-| LSP capability | Effort | Notes |
-|---|---|---|
-| `textDocument/codeAction` — suppress warning | Low | "Add import" (missing-import diagnostics) and "Implement members" exist; a `@Suppress` quick-fix does not. |
-| `textDocument/onTypeFormatting` | Low | Auto-indent / brace matching as you type. |
+### Suppressing kmp-lsp warnings
 
-## Known UX gaps (scouted from JetBrains kmp-lsp, 2026-05)
+kmp-lsp's heuristic warnings carry their Kotlin suppression name as `code`, honour `@Suppress("NAME")` on any
+enclosing declaration and `@file:Suppress("NAME")`, and offer quick-fixes that add (or extend) the annotation:
 
-Small improvements identified by comparing against the JetBrains reference implementation. None require type resolution.
+| Diagnostic | Name |
+|---|---|
+| `'when' is missing branches` | `NON_EXHAUSTIVE_WHEN_STATEMENT` |
+| `expected (at least) N argument(s)` | `NO_VALUE_FOR_PARAMETER` |
+| `expected at most N argument(s)` | `TOO_MANY_ARGUMENTS` |
+| `Unused import` (file-level only) | `UnusedImport` |
 
-| Area | What to change | Effort |
-|---|---|---|
-| **Hover — backtick identifiers** | Change ` ```kotlin ` to ` ````kotlin ` (quadruple backtick fence) in `src/backend/format.rs`. Kotlin identifiers can contain backticks (`` `my fun` ``); a triple-backtick fence breaks the Markdown block. | Trivial |
-| **Completion item kind — METHOD** | `symbol_kind_to_completion` in `src/resolver/complete.rs` maps both `SymbolKind::FUNCTION` and `SymbolKind::METHOD` to `CompletionItemKind::FUNCTION`. Should map METHOD → `CompletionItemKind::METHOD` so editors show the correct icon. | Trivial |
-| **FoldingRange — import block** | Detect `import` blocks (consecutive lines starting with `import`) and emit `FoldingRangeKind::Imports` instead of `Region`. Currently all folds are `Region`. (`src/backend/handlers.rs`) | Low |
-| **FoldingRange — block comments** | Detect `/* … */` multi-line comments and fold with `FoldingRangeKind::Comment`. Currently only `//` line-comment blocks are folded. | Low |
-| **FoldingRange — collapsedText** | Set `collapsed_text` on every fold range (e.g. `"..."` for blocks, `"imports"` for import folds). Improves editor display when a region is collapsed. | Trivial |
+### On-type formatting
+
+`\n` after `{` indents the new line and splits an auto-paired `}`; `\n` in a KDoc/block comment continues the `*`;
+typing `}` as the first character of a line re-indents it to the line of its matching `{`.
+
+## Former UX gaps (scouted from JetBrains kmp-lsp, 2026-05) — done
+
+| Area | Now |
+|---|---|
+| Hover — backtick identifiers | Code fences grow beyond any backtick run in the code (`fenced` in `src/features/hover_format.rs`) |
+| Completion item kind — METHOD | `SymbolKind::METHOD` → `CompletionItemKind::METHOD` |
+| FoldingRange — imports / block comments | `Imports` and `Comment` kinds |
+| FoldingRange — collapsedText | `{…}`, `import …`, `/* … */`, `// …` |
 
 ## CLI subcommands
 

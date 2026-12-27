@@ -308,6 +308,7 @@ fn compute_debounced_semantic_diagnostics(
         diagnostics.extend(nullable_dot_call_diagnostics(indexer, uri, doc));
         diagnostics.extend(missing_import_diagnostics(indexer, uri, doc));
         diagnostics.extend(unused_import_diagnostics(doc));
+        diagnostics = crate::features::suppress::without_suppressed(diagnostics, doc);
     } else {
         log::debug!("diag[gen={generation}]: live_doc is None — no call-arg diagnostics");
     }

@@ -372,6 +372,9 @@ pub(crate) fn unused_import_diagnostics(doc: &LiveDoc) -> Vec<Diagnostic> {
             range: import_line_range(doc, flag.line),
             severity: Some(DiagnosticSeverity::HINT),
             tags: Some(vec![DiagnosticTag::UNNECESSARY]),
+            code: Some(tower_lsp::lsp_types::NumberOrString::String(
+                crate::features::suppress::UNUSED_IMPORT.into(),
+            )),
             source: Some("kmp-lsp".into()),
             message: format!("Unused import '{}'", flag.full_path),
             ..Default::default()

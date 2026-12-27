@@ -174,6 +174,9 @@ fn check_call_args(
         return Some(Diagnostic {
             range,
             severity: Some(DiagnosticSeverity::WARNING),
+            code: Some(tower_lsp::lsp_types::NumberOrString::String(
+                crate::features::suppress::NO_VALUE_FOR_PARAMETER.into(),
+            )),
             source: Some("kmp-lsp".into()),
             message,
             ..Default::default()
@@ -193,6 +196,9 @@ fn check_call_args(
         return Some(Diagnostic {
             range,
             severity: Some(DiagnosticSeverity::WARNING),
+            code: Some(tower_lsp::lsp_types::NumberOrString::String(
+                crate::features::suppress::TOO_MANY_ARGUMENTS.into(),
+            )),
             source: Some("kmp-lsp".into()),
             message,
             ..Default::default()

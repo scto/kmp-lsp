@@ -268,6 +268,7 @@ impl DocumentHandler {
                             d.extend(nullable_dot_call_diagnostics(&indexer, &uri, doc));
                             d.extend(missing_import_diagnostics(&indexer, &uri, doc));
                             d.extend(unused_import_diagnostics(doc));
+                            d = crate::features::suppress::without_suppressed(d, doc);
                         }
                     }
                     let lines = indexer.mem_lines_for(uri.as_str());
@@ -390,6 +391,7 @@ impl DocumentHandler {
                                 d.extend(nullable_dot_call_diagnostics(&indexer, &uri, &doc));
                                 d.extend(missing_import_diagnostics(&indexer, &uri, &doc));
                                 d.extend(unused_import_diagnostics(&doc));
+                                d = crate::features::suppress::without_suppressed(d, &doc);
                             }
                             let lines = indexer.mem_lines_for(uri.as_str());
                             let lines: Vec<String> = lines

@@ -77,7 +77,7 @@ pub(super) fn server_capabilities() -> ServerCapabilities {
             .map(|_| OneOf::Left(true)),
         document_on_type_formatting_provider: Some(DocumentOnTypeFormattingOptions {
             first_trigger_character: "\n".to_string(),
-            more_trigger_character: None,
+            more_trigger_character: Some(vec!["}".to_string()]),
         }),
         semantic_tokens_provider: Some(SemanticTokensServerCapabilities::SemanticTokensOptions(
             SemanticTokensOptions {
